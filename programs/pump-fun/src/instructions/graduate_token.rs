@@ -1,5 +1,6 @@
 use anchor_lang::prelude::*;
-use anchor_spl::token::{self, Token, TokenAccount, Transfer, Mint};
+use anchor_spl::token::{self, Token, TokenAccount, Transfer, Mint, SetAuthority};
+use anchor_spl::associated_token::AssociatedToken;
 use crate::state::*;
 use crate::error::*;
 use crate::constants::*;
@@ -161,7 +162,7 @@ pub fn graduate_token(ctx: Context<GraduateToken>) -> Result<()> {
     }
     
     // 撤销 mint 权限
-    let revoke_mint_authority_accounts = token::SetAuthority {
+    let revoke_mint_authority_accounts = SetAuthority {
         current_authority: token_launch.to_account_info(),
         account_or_mint: ctx.accounts.mint.to_account_info(),
     };
@@ -177,12 +178,12 @@ pub fn graduate_token(ctx: Context<GraduateToken>) -> Result<()> {
             token_launch.mint.as_ref(),
             &[token_launch.bump],
         ]]),
-        token::spl_token::instruction::AuthorityType::MintTokens,
+        anchor_spl::token::spl_token::instruction::AuthorityType::MintTokens,
         None,
     )?;
     
     // 撤销 freeze 权限
-    let revoke_freeze_authority_accounts = token::SetAuthority {
+    let revoke_freeze_authority_accounts = SetAuthority {
         current_authority: token_launch.to_account_info(),
         account_or_mint: ctx.accounts.mint.to_account_info(),
     };
@@ -198,7 +199,7 @@ pub fn graduate_token(ctx: Context<GraduateToken>) -> Result<()> {
             token_launch.mint.as_ref(),
             &[token_launch.bump],
         ]]),
-        token::spl_token::instruction::AuthorityType::FreezeAccount,
+        anchor_spl::token::spl_token::instruction::AuthorityType::FreezeAccount,
         None,
     )?;
     

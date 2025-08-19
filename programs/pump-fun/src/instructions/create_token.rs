@@ -1,9 +1,6 @@
 use anchor_lang::prelude::*;
-use anchor_spl::token::{self, Mint, Token, TokenAccount};
-use anchor_spl::metadata::{
-    create_metadata_accounts_v3, mpl_token_metadata::types::DataV2, CreateMetadataAccountsV3,
-    Metadata,
-};
+use anchor_spl::token::{self, Mint, Token, TokenAccount, MintTo};
+use anchor_spl::associated_token::AssociatedToken;
 use crate::state::*;
 use crate::error::*;
 use crate::constants::*;
@@ -50,21 +47,14 @@ pub struct CreateToken<'info> {
     #[account(
         init,
         payer = creator,
-        token::mint = mint,
-        token::authority = token_launch,
+        associated_token::mint = mint,
+        associated_token::authority = token_launch,
     )]
     pub token_vault: Account<'info, TokenAccount>,
     
-    /// CHECK: This account is checked by the metadata program
-    #[account(mut)]
-    pub metadata: UncheckedAccount<'info>,
-    
     pub token_program: Program<'info, Token>,
-    
-    pub token_metadata_program: Program<'info, Metadata>,
-    
+    pub associated_token_program: Program<'info, AssociatedToken>,
     pub system_program: Program<'info, System>,
-    
     pub rent: Sysvar<'info, Rent>,
 }
 
@@ -85,11 +75,14 @@ pub fn create_token(
     let global_state = &mut ctx.accounts.global_state;
     
     // 收取创建费用
-    if global_state.creation_fee > 0 {
+    let creation_fee = global_state.creation_fee;
+    let fee_recipient = global_state.fee_recipient;
+    
+    if creation_fee > 0 {
         let transfer_instruction = anchor_lang::solana_program::system_instruction::transfer(
             &ctx.accounts.creator.key(),
-            &global_state.fee_recipient,
-            global_state.creation_fee,
+            &fee_recipient,
+            creation_fee,
         );
         
         anchor_lang::solana_program::program::invoke(
@@ -101,11 +94,19 @@ pub fn create_token(
         )?;
     }
     
+    // 获取必要的密钥
+    let bonding_curve_key = ctx.accounts.bonding_curve.key();
+    let token_launch_key = ctx.accounts.token_launch.key();
+    let mint_key = ctx.accounts.mint.key();
+    let creator_key = ctx.accounts.creator.key();
+    let token_launch_bump = ctx.bumps.token_launch;
+    let bonding_curve_bump = ctx.bumps.bonding_curve;
+    
     // 初始化 TokenLaunch 状态
-    token_launch.creator = ctx.accounts.creator.key();
-    token_launch.mint = ctx.accounts.mint.key();
-    token_launch.metadata = ctx.accounts.metadata.key();
-    token_launch.bonding_curve = ctx.accounts.bonding_curve.key();
+    token_launch.creator = creator_key;
+    token_launch.mint = mint_key;
+    token_launch.metadata = Pubkey::default(); // 暂时设为默认值
+    token_launch.bonding_curve = bonding_curve_key;
     token_launch.total_supply = DEFAULT_TOTAL_SUPPLY;
     token_launch.current_supply = 0;
     token_launch.virtual_sol_reserves = VIRTUAL_SOL_RESERVES;
@@ -117,10 +118,10 @@ pub fn create_token(
     token_launch.name = name.clone();
     token_launch.symbol = symbol.clone();
     token_launch.uri = uri.clone();
-    token_launch.bump = ctx.bumps.token_launch;
+    token_launch.bump = token_launch_bump;
     
     // 初始化 BondingCurve 状态
-    bonding_curve.token_launch = token_launch.key();
+    bonding_curve.token_launch = token_launch_key;
     bonding_curve.total_supply = DEFAULT_TOTAL_SUPPLY;
     bonding_curve.sol_collected = 0;
     bonding_curve.tokens_sold = 0;
@@ -130,51 +131,15 @@ pub fn create_token(
     bonding_curve.k_value = VIRTUAL_SOL_RESERVES
         .checked_mul(VIRTUAL_TOKEN_RESERVES)
         .ok_or(PumpFunError::MathematicalOverflow)?;
-    bonding_curve.bump = ctx.bumps.bonding_curve;
+    bonding_curve.bump = bonding_curve_bump;
     
     // 更新全局统计
     global_state.total_tokens_created = global_state.total_tokens_created
         .checked_add(1)
         .ok_or(PumpFunError::MathematicalOverflow)?;
     
-    // 创建元数据
-    let metadata_data = DataV2 {
-        name: name.clone(),
-        symbol: symbol.clone(),
-        uri: uri.clone(),
-        seller_fee_basis_points: 0,
-        creators: None,
-        collection: None,
-        uses: None,
-    };
-    
-    let metadata_ctx = CpiContext::new(
-        ctx.accounts.token_metadata_program.to_account_info(),
-        CreateMetadataAccountsV3 {
-            metadata: ctx.accounts.metadata.to_account_info(),
-            mint: ctx.accounts.mint.to_account_info(),
-            mint_authority: ctx.accounts.token_launch.to_account_info(),
-            update_authority: ctx.accounts.token_launch.to_account_info(),
-            payer: ctx.accounts.creator.to_account_info(),
-            system_program: ctx.accounts.system_program.to_account_info(),
-            rent: ctx.accounts.rent.to_account_info(),
-        },
-    );
-    
-    create_metadata_accounts_v3(
-        metadata_ctx.with_signer(&[&[
-            TOKEN_LAUNCH_SEED,
-            ctx.accounts.mint.key().as_ref(),
-            &[token_launch.bump],
-        ]]),
-        metadata_data,
-        true,
-        true,
-        None,
-    )?;
-    
     // 铸造初始代币供应量到 vault
-    let cpi_accounts = token::MintTo {
+    let cpi_accounts = MintTo {
         mint: ctx.accounts.mint.to_account_info(),
         to: ctx.accounts.token_vault.to_account_info(),
         authority: ctx.accounts.token_launch.to_account_info(),
@@ -186,8 +151,8 @@ pub fn create_token(
     token::mint_to(
         cpi_ctx.with_signer(&[&[
             TOKEN_LAUNCH_SEED,
-            ctx.accounts.mint.key().as_ref(),
-            &[token_launch.bump],
+            mint_key.as_ref(),
+            &[token_launch_bump],
         ]]),
         DEFAULT_TOTAL_SUPPLY,
     )?;

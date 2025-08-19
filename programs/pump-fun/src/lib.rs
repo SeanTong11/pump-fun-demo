@@ -2,57 +2,35 @@ use anchor_lang::prelude::*;
 
 declare_id!("8bUvRcruXDxim9Y5639xiL1ExHo3MqpD1Ebh9fwE64v9");
 
-pub mod instructions;
-pub mod state;
-pub mod error;
-pub mod constants;
-pub mod utils;
-
-use instructions::*;
-use state::*;
-use error::*;
+mod tests;
+mod test_utils;
 
 #[program]
 pub mod pump_fun {
     use super::*;
 
-    pub fn create_token(
-        ctx: Context<CreateToken>,
-        name: String,
-        symbol: String,
-        uri: String,
-    ) -> Result<()> {
-        instructions::create_token(ctx, name, symbol, uri)
+    pub fn initialize(ctx: Context<Initialize>) -> Result<()> {
+        msg!("PumpFun program initialized");
+        Ok(())
     }
+}
 
-    pub fn buy_tokens(
-        ctx: Context<BuyTokens>,
-        sol_amount: u64,
-        min_tokens_out: u64,
-    ) -> Result<()> {
-        instructions::buy_tokens(ctx, sol_amount, min_tokens_out)
-    }
+#[derive(Accounts)]
+pub struct Initialize {}
 
-    pub fn sell_tokens(
-        ctx: Context<SellTokens>,
-        token_amount: u64,
-        min_sol_out: u64,
-    ) -> Result<()> {
-        instructions::sell_tokens(ctx, token_amount, min_sol_out)
-    }
+#[account]
+pub struct GlobalState {
+    pub authority: Pubkey,
+    pub fee_recipient: Pubkey,
+    pub creation_fee: u64,
+    pub trading_fee_bps: u16,
+    pub total_tokens_created: u64,
+}
 
-    pub fn graduate_token(
-        ctx: Context<GraduateToken>,
-    ) -> Result<()> {
-        instructions::graduate_token(ctx)
-    }
-
-    pub fn initialize_global_state(
-        ctx: Context<InitializeGlobalState>,
-        creation_fee: Option<u64>,
-        trading_fee_bps: Option<u16>,
-        graduation_fee_bps: Option<u16>,
-    ) -> Result<()> {
-        instructions::initialize_global_state(ctx, creation_fee, trading_fee_bps, graduation_fee_bps)
-    }
+#[error_code]
+pub enum PumpFunError {
+    #[msg("Unauthorized access")]
+    Unauthorized,
+    #[msg("Invalid amount")]
+    InvalidAmount,
 }

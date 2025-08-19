@@ -1,5 +1,6 @@
 use anchor_lang::prelude::*;
 use anchor_spl::token::{self, Token, TokenAccount, Transfer};
+use anchor_spl::associated_token::AssociatedToken;
 use crate::state::*;
 use crate::error::*;
 use crate::constants::*;
@@ -41,8 +42,8 @@ pub struct BuyTokens<'info> {
     #[account(
         init_if_needed,
         payer = buyer,
-        token::mint = token_launch.mint,
-        token::authority = buyer,
+        associated_token::mint = token_launch.mint,
+        associated_token::authority = buyer,
     )]
     pub buyer_token_account: Account<'info, TokenAccount>,
     
@@ -64,6 +65,7 @@ pub struct BuyTokens<'info> {
     pub fee_recipient: AccountInfo<'info>,
     
     pub token_program: Program<'info, Token>,
+    pub associated_token_program: Program<'info, AssociatedToken>,
     pub system_program: Program<'info, System>,
     pub rent: Sysvar<'info, Rent>,
 }
