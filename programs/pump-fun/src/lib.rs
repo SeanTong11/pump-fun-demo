@@ -5,6 +5,8 @@ declare_id!("8bUvRcruXDxim9Y5639xiL1ExHo3MqpD1Ebh9fwE64v9");
 mod tests;
 mod test_utils;
 mod integration_tests;
+mod boundary_tests;
+mod coverage_analysis;
 
 #[program]
 pub mod pump_fun {
