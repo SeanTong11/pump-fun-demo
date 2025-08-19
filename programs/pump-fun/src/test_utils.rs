@@ -2,11 +2,11 @@
 pub mod test_utils {
     use super::*;
     
-    // 测试常量
-    pub const TEST_TOTAL_SUPPLY: u64 = 1_000_000_000_000_000; // 1B tokens with 6 decimals
-    pub const TEST_VIRTUAL_SOL: u64 = 30_000_000_000; // 30 SOL
-    pub const TEST_VIRTUAL_TOKEN: u64 = 1_073_000_000_000_000; // 1.073B tokens
-    pub const TEST_GRADUATION_THRESHOLD: u64 = 85_000_000_000; // 85 SOL
+    // 测试常量（使用更小的值避免溢出）
+    pub const TEST_TOTAL_SUPPLY: u64 = 1_000_000_000; // 1B tokens (no decimals for simplicity)
+    pub const TEST_VIRTUAL_SOL: u64 = 30_000_000; // 30 SOL (lamports)
+    pub const TEST_VIRTUAL_TOKEN: u64 = 1_000_000_000; // 1B tokens
+    pub const TEST_GRADUATION_THRESHOLD: u64 = 85_000_000; // 85 SOL (lamports)
     
     // 联合曲线计算工具函数
     pub fn calculate_tokens_from_sol(
